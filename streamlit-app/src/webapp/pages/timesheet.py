@@ -7,12 +7,13 @@ from pandas import DataFrame, Timestamp
 from sqlalchemy.exc import IntegrityError
 
 from webapp.lib.manager import DatabaseManager
-from webapp.lib.models import Log, Supervisor, Workplace
+from webapp.lib.models import Associate, Log, Supervisor, Workplace
 
 MAX_ROWS = 10
 MAX_DATAFRAME_HEIGHT = 350  # 10 rows, 35 pixels per row
 
 dbm = DatabaseManager()
+st.session_state.assoc_df = dbm.associate_df
 st.session_state.log_df = dbm.log_df
 st.session_state.sp_df = dbm.supervisor_df
 st.session_state.wp_df = dbm.workplace_df
@@ -60,7 +61,46 @@ def filter_view(view_date: date, scope: ViewScope, supervisor: Supervisor | None
     st.session_state.log_df = df.loc[mask]
 
 
-@st.dialog("New Log Entry", width="medium")
+@st.dialog("Add Associate", icon="👔", width="medium")
+def add_associate_dialog():
+    with st.form("Add Associate Form"):
+        rows = [st.columns([1, 1, 1]), st.columns([1, 1])]
+        with rows[0][0]:
+            first_name = st.text_input("First Name")
+        with rows[0][1]:
+            middle_name = st.text_input("Middle Name")
+        with rows[0][2]:
+            last_name = st.text_input("Last Name")
+        with rows[1][0]:
+            bbs_file_number = st.number_input("BBS File Number", step=1)
+        with rows[1][1]:
+            amft_number = st.number_input("AMFT Number", step=1)
+
+        if st.form_submit_button("Submit", type="primary", use_container_width=True):
+            err_toast = lambda field: st.toast(
+                f"{field} cannot be empty.", icon="🚫", duration=2
+            )
+            if not first_name:
+                err_toast("First Name")
+            elif not last_name:
+                err_toast("Last Name")
+            elif not bbs_file_number:
+                err_toast("BBS File Number")
+            elif not amft_number:
+                err_toast("AMFT Number")
+            else:
+                associate = Associate(
+                    first_name=first_name,
+                    middle_name=middle_name,
+                    last_name=last_name,
+                    bbs_file_number=bbs_file_number,
+                )
+                dbm.insert(associate)
+                st.toast(f"Added associate {first_name} {last_name}.", icon="✅")
+                st.rerun()
+
+
+@st.dialog("Add Log Entry", width="medium")
 def log_entry_dialog():
     with st.form("log_entry_form"):
         rows = [st.columns([1, 1]) for _ in range(4)]
@@ -276,7 +316,6 @@ def render_log_editor():
         key="log_editor",
         height=get_df_height(st.session_state.log_df),
     )
-
     row = st.columns([88, 12])
     with row[1]:
         st.button(
@@ -315,7 +354,6 @@ def render_supervisor_editor():
             st.session_state.sp_df,
         ),
     )
-
     row = st.columns([88, 12])
     with row[1]:
         st.button(
@@ -348,7 +386,6 @@ def render_workplace_editor():
             st.session_state.wp_df,
         ),
     )
-
     row = st.columns([88, 12])
     with row[1]:
         st.button(
@@ -360,7 +397,41 @@ def render_workplace_editor():
 
 
 def render_associate_editor():
-    st.subheader("Supervisors")
+    st.subheader("Associates")
+    st.data_editor(
+        st.session_state.assoc_df,
+        column_config={
+            "first_name": st.column_config.TextColumn("First Name", required=True),
+            "middle_name": st.column_config.TextColumn("Middle Name", required=False),
+            "last_name": st.column_config.TextColumn("Last Name", required=True),
+            "bbs_file_number": st.column_config.NumberColumn(
+                "BBS File Number", required=True
+            ),
+            "amft_number": st.column_config.NumberColumn("AMFT Number", required=True),
+        },
+        column_order=[
+            "first_name",
+            "middle_name",
+            "last_name",
+            "bbs_file_number",
+            "amft_number",
+        ],
+        num_rows="delete",
+        disabled=["_index", "id"],
+        hide_index=True,
+        key="assoc_editor",
+        height=get_df_height(
+            st.session_state.assoc_df,
+        ),
+    )
+    row = st.columns([88, 12])
+    with row[1]:
+        st.button(
+            "Add Associate",
+            on_click=add_associate_dialog,
+            use_container_width=True,
+            icon="💼",
+        )
 
 
 st.title("📝 Timesheet")
@@ -370,6 +441,7 @@ with tabs[0]:
     with row[1]:
         if st.button("Save all", type="primary", use_container_width=True):
             try:
+                dbm.save(Associate, st.session_state.assoc_editor)
                 dbm.save(Log, st.session_state.log_editor)
                 dbm.save(Supervisor, st.session_state.sp_editor)
                 dbm.save(Workplace, st.session_state.wp_editor)
@@ -381,5 +453,5 @@ with tabs[0]:
     render_supervisor_editor()
     st.space(size="xsmall")
     render_workplace_editor()
-with tabs[1]:
-    pass
+    st.space(size="xsmall")
+    render_associate_editor()

@@ -14,15 +14,10 @@ class Base(DeclarativeBase):
 
 class Associate(Base):
     __tablename__ = "associate"
-    __table_args__ = (
-        Index(
-            "uq_associate_name", "first_name", "middle_name", "last_name", unique=True
-        ),
-    )
 
-    first_name: Mapped[str] = mapped_column(String(30), nullable=False)
-    middle_name: Mapped[str] = mapped_column(String(30), nullable=False)
-    last_name: Mapped[str] = mapped_column(String(30), nullable=False)
+    first_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    middle_name: Mapped[str] = mapped_column(String(50), nullable=True)
+    last_name: Mapped[str] = mapped_column(String(50), nullable=False)
     bbs_file_number: Mapped[int | None] = mapped_column(Integer, unique=True)
     amft_number: Mapped[int | None] = mapped_column(Integer, unique=True)
 

@@ -3,15 +3,17 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.sql.selectable import TypedReturnsRows
 
 from . import Session, engine
-from .models import Base, Log, Supervisor, Workplace
+from .models import Associate, Base, Log, Supervisor, Workplace
 
 
 class DatabaseManager:
     def __init__(self):
+        self.associates = self.get_associates()
         self.supervisors = self.get_supervisors()
         self.workplaces = self.get_workplaces()
 
         self.log_df = self.get_logs_as_df()
+        self.associate_df = self.get_associates_as_df()
         self.supervisor_df = self.get_supervisors_as_df()
         self.workplace_df = self.get_workplaces_as_df()
 
@@ -59,6 +61,11 @@ class DatabaseManager:
         self.log_df = df.sort_values(by="date", ascending=True)
         return self.log_df
 
+    def get_associates_as_df(self) -> pd.DataFrame:
+        df = pd.read_sql_query(select(Associate), con=engine)
+        self.associate_df = df.sort_values(by=["first_name"], ascending=True)
+        return self.associate_df
+
     def get_supervisors_as_df(self) -> pd.DataFrame:
         df = pd.read_sql_query(select(Supervisor), con=engine)
         self.supervisor_df = df.sort_values(by=["name", "workplace_id"], ascending=True)
@@ -68,6 +75,10 @@ class DatabaseManager:
         df = pd.read_sql_query(select(Workplace), con=engine)
         self.workplace_df = df.sort_values(by=["name"], ascending=True)
         return self.workplace_df
+
+    def get_associates(self) -> list[Associate]:
+        self.associates = DatabaseManager.query(select(Associate))
+        return self.associates
 
     def get_supervisors(self) -> list[Supervisor]:
         self.supervisors = DatabaseManager.query(select(Supervisor))
