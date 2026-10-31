@@ -209,24 +209,21 @@ def add_workplace_dialog():
         with cols[0]:
             state = st.text_input("State Abbreviation (e.g. CA, UT)", max_chars=2)
         with cols[1]:
-            zipcode = st.text_input("Zip Code", max_chars=5)
+            zipcode = st.number_input("Zip Code", min_value=10000, max_value=99999)
 
         if st.form_submit_button("Submit", use_container_width=True, type="primary"):
             if name and street and city and state and zipcode:
-                if zipcode.isnumeric():
-                    dbm.insert(
-                        Workplace(
-                            name=name,
-                            street=street,
-                            city=city,
-                            state=state,
-                            zipcode=zipcode,
-                        )
+                dbm.insert(
+                    Workplace(
+                        name=name,
+                        street=street,
+                        city=city,
+                        state=state,
+                        zipcode=zipcode,
                     )
-                    st.toast(f"Added new workplace '{name}'.", icon="✅")
-                    st.rerun()
-                else:
-                    st.toast("Zip code can only contain numbers.", icon="🚫")
+                )
+                st.toast(f"Added new workplace '{name}'.", icon="✅")
+                st.rerun()
             else:
                 st.toast("Please fill out all fields.", icon="🚫")
 

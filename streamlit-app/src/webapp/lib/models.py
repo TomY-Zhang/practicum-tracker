@@ -24,8 +24,9 @@ class Associate(Base):
 
 class Supervisor(Base):
     __tablename__ = "supervisor"
+    __table_args__ = (Index("uq_supervisor", "name", "workplace_id", unique=True),)
 
-    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
     workplace_id: Mapped[int] = mapped_column(ForeignKey("workplace.id"))
 
     workplace: Mapped[Workplace] = relationship(back_populates="supervisor")
@@ -34,7 +35,11 @@ class Supervisor(Base):
 
 class Workplace(Base):
     __tablename__ = "workplace"
-    __table_args__ = (Index("name", "street", "city", "state", "zipcode", unique=True),)
+    __table_args__ = (
+        Index(
+            "uq_workplace", "name", "street", "city", "state", "zipcode", unique=True
+        ),
+    )
 
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     street: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -47,7 +52,7 @@ class Workplace(Base):
 
 class Log(Base):
     __tablename__ = "log"
-    __table_args__ = (Index("date", "supervisor_id", unique=True),)
+    __table_args__ = (Index("uq_log", "date", "supervisor_id", unique=True),)
 
     def _float_column() -> MappedColumn:
         return mapped_column(Float, nullable=False, default=0, server_default=text("0"))
