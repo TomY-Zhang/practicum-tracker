@@ -13,12 +13,12 @@ MAX_ROWS = 10
 MAX_DATAFRAME_HEIGHT = 350  # 10 rows, 35 pixels per row
 
 dbm = DatabaseManager()
-st.session_state.assoc_df = dbm.associate_df
-st.session_state.log_df = dbm.log_df
-st.session_state.sp_df = dbm.supervisor_df
-st.session_state.wp_df = dbm.workplace_df
-supervisors = dbm.supervisors
-workplaces = dbm.workplaces
+st.session_state.assoc_df = dbm.get_associates_as_df()
+st.session_state.log_df = dbm.get_logs_as_df()
+st.session_state.sp_df = dbm.get_supervisors_as_df()
+st.session_state.wp_df = dbm.get_workplaces_as_df()
+supervisors = dbm.get_supervisors()
+workplaces = dbm.get_workplaces()
 
 
 def supervisor_label(supervisor_id: int) -> str:

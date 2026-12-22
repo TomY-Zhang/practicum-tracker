@@ -27,10 +27,14 @@ class Supervisor(Base):
     __table_args__ = (Index("uq_supervisor", "name", "workplace_id", unique=True),)
 
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    workplace_id: Mapped[int] = mapped_column(ForeignKey("workplace.id"))
+    workplace_id: Mapped[int | None] = mapped_column(
+        ForeignKey("workplace.id", ondelete="SET NULL"), nullable=True
+    )
 
-    workplace: Mapped[Workplace] = relationship(back_populates="supervisor")
-    logs: Mapped[list[Log]] = relationship(back_populates="supervisor")
+    workplace: Mapped[Workplace | None] = relationship(back_populates="supervisor")
+    logs: Mapped[list[Log]] = relationship(
+        back_populates="supervisor", passive_deletes=True
+    )
 
 
 class Workplace(Base):
@@ -47,7 +51,9 @@ class Workplace(Base):
     state: Mapped[str] = mapped_column(String(2), nullable=False)
     zipcode: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    supervisor: Mapped[Supervisor] = relationship(back_populates="workplace")
+    supervisor: Mapped[Supervisor] = relationship(
+        back_populates="workplace", passive_deletes=True
+    )
 
 
 class Log(Base):
@@ -63,6 +69,8 @@ class Log(Base):
     hours_b: Mapped[int] = _float_column()
     hours_b1: Mapped[int] = _float_column()
     hours_b2: Mapped[int] = _float_column()
-    supervisor_id: Mapped[int] = mapped_column(ForeignKey("supervisor.id"))
+    supervisor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("supervisor.id", ondelete="SET NULL"), nullable=True
+    )
 
-    supervisor: Mapped[Supervisor] = relationship(back_populates="logs")
+    supervisor: Mapped[Supervisor | None] = relationship(back_populates="logs")
