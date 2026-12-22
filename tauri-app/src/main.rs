@@ -76,7 +76,7 @@ fn get_database_path() -> Result<String> {
     if let Ok(db_path) = env::var(DB_ENV_VAR) {
         return Ok(db_path);
     }
-    if let Some(db_path) = option_env!("PRACTICUM_TRACKER_DB") {
+    if let Some(db_path) = option_env!("DATABASE_PATH") {
         return Ok(db_path.to_owned());
     }
     let path = match env::consts::OS {
