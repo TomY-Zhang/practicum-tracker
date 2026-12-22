@@ -23,8 +23,14 @@ workplaces = dbm.get_workplaces()
 
 def supervisor_label(supervisor_id: int) -> str:
     supervisor = next(s for s in dbm.supervisors if s.id == supervisor_id)
-    workplace = next(w for w in dbm.workplaces if w.id == supervisor.workplace_id)
-    return f"{supervisor.name} ({workplace.name})"
+    if not supervisor:
+        raise LookupError(f"Supervisor with ID {supervisor_id} not found")
+
+    if supervisor.workplace_id:
+        workplace = next(w for w in dbm.workplaces if w.id == supervisor.workplace_id)
+        if workplace:
+            return f"{supervisor.name} ({workplace.name})"
+    return f"{supervisor.name}"
 
 
 def get_week_start_sunday(dt: date) -> date:
@@ -105,12 +111,15 @@ def log_entry_dialog():
     with st.form("log_entry_form"):
         rows = [st.columns([1, 1]) for _ in range(4)]
         with rows[0][0]:
-            date = st.date_input("🗓️ Date")
+            date = st.date_input("🗓️ Date", required=True)
         with rows[0][1]:
             supervisor = st.selectbox(
                 label="👨‍💼 Supervisor",
                 options=dbm.supervisors,
                 format_func=lambda s: supervisor_label(s.id),
+                index=None,
+                placeholder="Select a supervisor",
+                required=True,
             )
         with rows[1][0]:
             hours_a = st.number_input(
@@ -147,7 +156,11 @@ def log_entry_dialog():
                 min_value=0.0,
                 max_value=24.0,
             )
-        if st.form_submit_button("Submit", type="primary", use_container_width=True):
+
+        submitted = st.form_submit_button(
+            "Submit", type="primary", use_container_width=True
+        )
+        if submitted and supervisor:
             date_str = date.strftime("%Y-%m-%d")
             log = Log(
                 date=date_str,
@@ -168,6 +181,9 @@ def log_entry_dialog():
                     icon="🚫",
                     duration=2,
                 )
+        if submitted and not supervisor:
+            # should be unreachable since supervisor is required
+            st.toast("Please select a supervisor.", icon="🚫", duration=2)
 
 
 @st.dialog("Add Supervisor", icon="👨‍💼")
@@ -175,7 +191,8 @@ def add_supervisor_dialog():
     def insert_supervisor(s: Supervisor):
         try:
             dbm.insert(s)
-            st.toast(f"Added new supervisor '{name}' ({workplace.name}).", icon="✅")
+            workplace_name = f"({workplace.name})" if workplace else ""
+            st.toast(f"Added new supervisor '{name}' ({workplace_name}).", icon="✅")
             st.rerun()
         except IntegrityError:
             st.toast(
@@ -185,47 +202,49 @@ def add_supervisor_dialog():
             )
 
     with st.form("Add Supervisor Form"):
-        name = st.text_input("Supervisor Name", max_chars=100)
+        name = st.text_input("Supervisor Name", required=True, max_chars=100)
         workplace = st.selectbox(
             "Workplace",
             options=dbm.workplaces,
             format_func=lambda w: w.name,
+            index=None,
+            placeholder="Select a workplace",
         )
         if st.form_submit_button("Submit", use_container_width=True, type="primary"):
-            if name and workplace:
-                insert_supervisor(Supervisor(name=name, workplace_id=workplace.id))
-            else:
-                st.toast("Please fill out all fields.", icon="🚫")
+            workplace_id = workplace.id if workplace else None
+            insert_supervisor(Supervisor(name=name, workplace_id=workplace_id))
 
 
 @st.dialog("Add Workplace", icon="🏢")
 def add_workplace_dialog():
     with st.form("Add Workplace Form"):
-        name = st.text_input("Workplace Name", max_chars=100)
+        name = st.text_input("Workplace Name", max_chars=100, required=True)
         street = st.text_input("Street", max_chars=50)
         city = st.text_input("City", max_chars=50)
 
         cols = st.columns([1, 1])
         with cols[0]:
-            state = st.text_input("State Abbreviation (e.g. CA, UT)", max_chars=2)
+            state = st.text_input("State", max_chars=2)
         with cols[1]:
-            zipcode = st.number_input("Zip Code", min_value=10000, max_value=99999)
+            zipcode = st.text_input("Zip Code", max_chars=5)
 
-        if st.form_submit_button("Submit", use_container_width=True, type="primary"):
-            if name and street and city and state and zipcode:
-                dbm.insert(
-                    Workplace(
-                        name=name,
-                        street=street,
-                        city=city,
-                        state=state,
-                        zipcode=zipcode,
-                    )
+        submitted = st.form_submit_button(
+            "Submit", use_container_width=True, type="primary"
+        )
+        if submitted and zipcode and not zipcode.isdigit():
+            st.toast("Zip Code must be a number.", icon="🚫", duration=2)
+        if submitted:
+            dbm.insert(
+                Workplace(
+                    name=name,
+                    street=street,
+                    city=city,
+                    state=state,
+                    zipcode=zipcode,
                 )
-                st.toast(f"Added new workplace '{name}'.", icon="✅")
-                st.rerun()
-            else:
-                st.toast("Please fill out all fields.", icon="🚫")
+            )
+            st.toast(f"Added new workplace '{name}'.", icon="✅")
+            st.rerun()
 
 
 def render_log_editor():
@@ -339,7 +358,7 @@ def render_supervisor_editor():
                 format_func=lambda id_: next(
                     w.name for w in dbm.workplaces if w.id == int(id_)
                 ),
-                required=True,
+                required=False,
             ),
         },
         column_order=["name", "workplace_id"],

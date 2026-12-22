@@ -46,10 +46,10 @@ class Workplace(Base):
     )
 
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    street: Mapped[str] = mapped_column(String(50), nullable=False)
-    city: Mapped[str] = mapped_column(String(50), nullable=False)
-    state: Mapped[str] = mapped_column(String(2), nullable=False)
-    zipcode: Mapped[int] = mapped_column(Integer, nullable=False)
+    street: Mapped[str] = mapped_column(String(50), nullable=True)
+    city: Mapped[str] = mapped_column(String(50), nullable=True)
+    state: Mapped[str] = mapped_column(String(2), nullable=True)
+    zipcode: Mapped[int] = mapped_column(Integer, nullable=True)
 
     supervisor: Mapped[Supervisor] = relationship(
         back_populates="workplace", passive_deletes=True
