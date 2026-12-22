@@ -1,21 +1,32 @@
 import pandas as pd
-from sqlalchemy import delete, select, update
+import sqlalchemy as sql
+from sqlalchemy import event, orm
 from sqlalchemy.sql.selectable import TypedReturnsRows
 
-from . import Session, engine
+from webapp.config import Env
+
 from .models import Associate, Base, Log, Supervisor, Workplace
 
 
 class DatabaseManager:
-    def __init__(self):
-        self.associates = self.get_associates()
-        self.supervisors = self.get_supervisors()
-        self.workplaces = self.get_workplaces()
+    def __init__(self, db_path: str | None = None):
+        if db_path is None:
+            env = Env()
+            db_path = env.db_path
 
-        self.log_df = self.get_logs_as_df()
-        self.associate_df = self.get_associates_as_df()
-        self.supervisor_df = self.get_supervisors_as_df()
-        self.workplace_df = self.get_workplaces_as_df()
+        self.engine = sql.create_engine(f"sqlite:///{db_path}", echo=True)
+
+        @event.listens_for(self.engine, "connect")
+        def enable_foreign_keys(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+        self.sessionmaker = orm.sessionmaker(bind=self.engine)
+        Base.metadata.create_all(self.engine)
+
+    def session(self):
+        return self.sessionmaker()
 
     def save(self, model: type[Base], changes: dict):
         if model == Log:
@@ -37,7 +48,7 @@ class DatabaseManager:
                     f"Failed to update {model}: no row at dataframe index {df_idx}"
                 )
         if len(updates) > 0:
-            DatabaseManager.operation_many(update(model), updates)
+            self.operation_many(sql.update(model), updates)
 
     def save_deleted(
         self, model: type[Base], deleted_rows: list[int], df: pd.DataFrame
@@ -52,59 +63,56 @@ class DatabaseManager:
                     f"Failed to delete {model}: no row at dataframe index {df_idx}"
                 )
         if len(deletes) > 0:
-            stmt = delete(model).where(model.id.in_(deletes))
-            DatabaseManager.operation_many(stmt)
+            stmt = sql.delete(model).where(model.id.in_(deletes))
+            self.operation_many(stmt)
 
     def get_logs_as_df(self) -> pd.DataFrame:
-        df = pd.read_sql_query(select(Log), con=engine)
+        df = pd.read_sql_query(sql.select(Log), con=self.engine)
         df["date"] = pd.to_datetime(df["date"], format="%Y-%m-%d")
         self.log_df = df.sort_values(by="date", ascending=True)
         return self.log_df
 
     def get_associates_as_df(self) -> pd.DataFrame:
-        df = pd.read_sql_query(select(Associate), con=engine)
+        df = pd.read_sql_query(sql.select(Associate), con=self.engine)
         self.associate_df = df.sort_values(by=["first_name"], ascending=True)
         return self.associate_df
 
     def get_supervisors_as_df(self) -> pd.DataFrame:
-        df = pd.read_sql_query(select(Supervisor), con=engine)
+        df = pd.read_sql_query(sql.select(Supervisor), con=self.engine)
         self.supervisor_df = df.sort_values(by=["name", "workplace_id"], ascending=True)
         return self.supervisor_df
 
     def get_workplaces_as_df(self) -> pd.DataFrame:
-        df = pd.read_sql_query(select(Workplace), con=engine)
+        df = pd.read_sql_query(sql.select(Workplace), con=self.engine)
         self.workplace_df = df.sort_values(by=["name"], ascending=True)
         return self.workplace_df
 
     def get_associates(self) -> list[Associate]:
-        self.associates = DatabaseManager.query(select(Associate))
+        self.associates = self.query(sql.select(Associate))
         return self.associates
 
     def get_supervisors(self) -> list[Supervisor]:
-        self.supervisors = DatabaseManager.query(select(Supervisor))
+        self.supervisors = self.query(sql.select(Supervisor))
         return self.supervisors
 
     def get_workplaces(self) -> list[Workplace]:
-        self.workplaces = DatabaseManager.query(select(Workplace))
+        self.workplaces = self.query(sql.select(Workplace))
         return self.workplaces
 
-    @classmethod
-    def query(cls, stmt: TypedReturnsRows):
-        with Session() as session:
+    def query(self, stmt: TypedReturnsRows):
+        with self.session() as session:
             return session.scalars(stmt).all()
 
-    @classmethod
-    def insert(cls, data: Base | list):
-        with Session() as session:
+    def insert(self, data: Base | list):
+        with self.session() as session:
             if isinstance(data, list):
                 session.add_all(data)
             else:
                 session.add(data)
             session.commit()
 
-    @classmethod
-    def operation_many(cls, stmt, data: list | None = None):
-        with Session() as session:
+    def operation_many(self, stmt, data: list | None = None):
+        with self.sessionmaker() as session:
             if data:
                 session.execute(stmt, data)
             else:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-from webapp.config import FIELD_MAP
+from webapp.config import config
 
 
 class Column(StrEnum):
@@ -31,7 +31,7 @@ class TemplateEditor:
         return ostream.getvalue()
 
     def update_field(self, field: str, value: str) -> None:
-        self.updates[FIELD_MAP[field]] = value
+        self.updates[config.field_map[field]] = value
 
     def set_first_name(self, value: str) -> None:
         self.update_field("first_name", value)
