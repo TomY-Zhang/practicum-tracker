@@ -162,6 +162,13 @@ def log_entry_dialog():
         )
         if submitted and supervisor:
             date_str = date.strftime("%Y-%m-%d")
+
+            # Add to A and B total hours if needed
+            if hours_a < hours_a1:
+                hours_a += hours_a1
+            if hours_b < hours_b1 + hours_b2:
+                hours_b += hours_b1 + hours_b2
+
             log = Log(
                 date=date_str,
                 supervisor_id=supervisor.id,
@@ -177,7 +184,7 @@ def log_entry_dialog():
                 st.rerun()
             except IntegrityError:
                 st.toast(
-                    f"Log entry for {date_str} with supervisor {supervisor_label(supervisor.id)} already exists.",
+                    f"Log entry for {date_str} ({supervisor_label(supervisor.id)}) already exists.",
                     icon="🚫",
                     duration=2,
                 )
@@ -290,29 +297,29 @@ def render_log_editor():
                 required=True,
             ),
             "hours_a": st.column_config.NumberColumn(
-                "🫂 Direct Counseling",
+                "🫂 Direct Counseling (A)",
                 help="Individuals, groups, couples, and families",
                 default=0.0,
                 step=0.01,
             ),
             "hours_a1": st.column_config.NumberColumn(
-                label="🩺 Diagnosis & Treatment",
+                label="🩺 Diagnosis & Treatment (A1)",
                 help="Couples, families, and children",
                 default=0.0,
                 step=0.01,
             ),
             "hours_b": st.column_config.NumberColumn(
-                label="💡 Non-Clinical Experience",
+                label="💡 Non-Clinical Experience (B)",
                 default=0.0,
                 step=0.01,
             ),
             "hours_b1": st.column_config.NumberColumn(
-                label="🕵🏻‍♂️ Supervision, Individual, & Triadic",
+                label="🕵🏻‍♂️ Supervision, Individual, & Triadic (B1)",
                 default=0.0,
                 step=0.01,
             ),
             "hours_b2": st.column_config.NumberColumn(
-                label="🔍 Supervision, Group",
+                label="🔍 Supervision, Group (B2)",
                 default=0.0,
                 step=0.01,
             ),
@@ -463,7 +470,7 @@ with tabs[0]:
                 dbm.save(Workplace, st.session_state.wp_editor)
                 st.toast("Saved all tables", icon="✅", duration=1)
             except Exception as e:  # noqa: BLE001
-                st.toast(f"{e}", icon="🚫")
+                st.toast(f"{e}", icon="🚫", duration="infinite")
     render_log_editor()
     st.space(size="xsmall")
     render_supervisor_editor()
