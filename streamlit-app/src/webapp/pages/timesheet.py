@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from webapp.lib.manager import DatabaseManager
 from webapp.lib.models import Associate, Log, Supervisor, Workplace
+from webapp.lib.pdf import Timesheet, WeekLog
 
 MAX_ROWS = 10
 MAX_DATAFRAME_HEIGHT = 350  # 10 rows, 35 pixels per row
@@ -17,6 +18,7 @@ st.session_state.assoc_df = dbm.get_associates_as_df()
 st.session_state.log_df = dbm.get_logs_as_df()
 st.session_state.sp_df = dbm.get_supervisors_as_df()
 st.session_state.wp_df = dbm.get_workplaces_as_df()
+associates = dbm.get_associates()
 supervisors = dbm.get_supervisors()
 workplaces = dbm.get_workplaces()
 
@@ -42,6 +44,12 @@ def get_df_height(df: DataFrame):
     return MAX_DATAFRAME_HEIGHT if len(df) >= MAX_ROWS else "auto"
 
 
+def exceeds_10_weeks(start: date, end: date) -> bool:
+    start = get_week_start_sunday(start)
+    end = get_week_start_sunday(end) + timedelta(days=6)
+    return (end - start).days > 70
+
+
 class ViewScope(StrEnum):
     Week = "Week"
     Month = "Month"
@@ -65,6 +73,41 @@ def filter_view(view_date: date, scope: ViewScope, supervisor: Supervisor | None
         mask = mask & (df["supervisor_id"] == supervisor.id)
 
     st.session_state.log_df = df.loc[mask]
+
+
+def generate_pdf(
+    start: date,
+    end: date,
+    associate: Associate | None = None,
+    supervisor: Supervisor | None = None,
+) -> bytes:
+    df = st.session_state.log_df
+
+    logs = []
+    while start < end:
+        week_end = start + timedelta(days=6)
+        mask = (df["date"] >= Timestamp(start)) & (df["date"] <= Timestamp(week_end))
+
+        a_hours_sum = df.loc[mask, "hours_a"].sum()
+        a1_hours_sum = df.loc[mask, "hours_a1"].sum()
+        b_hours_sum = df.loc[mask, "hours_b"].sum()
+        b1_hours_sum = df.loc[mask, "hours_b1"].sum()
+        b2_hours_sum = df.loc[mask, "hours_b2"].sum()
+
+        logs.append(
+            WeekLog(
+                date=start,
+                column_a=a_hours_sum,
+                column_a1=a1_hours_sum,
+                column_b=b_hours_sum,
+                column_b1=b1_hours_sum,
+                column_b2=b2_hours_sum,
+            )
+        )
+
+        start += timedelta(days=7)
+
+    return Timesheet(logs).export_pdf()
 
 
 @st.dialog("Add Associate", icon="👔", width="medium")
@@ -100,6 +143,7 @@ def add_associate_dialog():
                     middle_name=middle_name,
                     last_name=last_name,
                     bbs_file_number=bbs_file_number,
+                    amft_number=amft_number,
                 )
                 dbm.insert(associate)
                 st.toast(f"Added associate {first_name} {last_name}.", icon="✅")
@@ -244,14 +288,62 @@ def add_workplace_dialog():
             dbm.insert(
                 Workplace(
                     name=name,
-                    street=street,
-                    city=city,
-                    state=state,
-                    zipcode=zipcode,
+                    street=street if street else None,
+                    city=city if city else None,
+                    state=state if state else None,
+                    zipcode=zipcode if zipcode else None,
                 )
             )
             st.toast(f"Added new workplace '{name}'.", icon="✅")
             st.rerun()
+
+
+@st.dialog("Export PDF")
+def export_pdf_dialog():
+    with st.form("Export PDF Form"):
+        today = date.today()  # noqa: DTZ011
+        dates = st.date_input(
+            "Date Range",
+            value=(today, today),
+            required=True,
+        )
+
+        cols = st.columns([1, 1])
+        with cols[0]:
+            associate = st.selectbox(
+                "Associate",
+                options=[a for a in associates],
+                format_func=lambda a: f"{a.first_name} {a.middle_name} {a.last_name}",
+                index=None,
+                placeholder="Select an associate",
+            )
+        with cols[1]:
+            supervisor = st.selectbox(
+                "Supervisor",
+                options=[s for s in dbm.supervisors],
+                format_func=lambda s: supervisor_label(s.id),
+                index=None,
+                placeholder="Select a supervisor",
+            )
+
+        submitted = st.form_submit_button(
+            "Prepare download", use_container_width=True, type="primary"
+        )
+
+    if submitted:
+        if len(dates) != 2:
+            st.toast("Missing start or end date.", icon="🚫", duration=2)
+        elif exceeds_10_weeks(dates[0], dates[1]):
+            st.toast("Selected date range exceeds 10 weeks.", icon="🚫", duration=2)
+        else:
+            start = get_week_start_sunday(dates[0])
+            end = get_week_start_sunday(dates[1]) + timedelta(days=7)
+            st.download_button(
+                label="Download PDF",
+                data=generate_pdf(start, end, associate, supervisor),
+                file_name="timesheet.pdf",
+                mime="application/pdf",
+            )
 
 
 def render_log_editor():
@@ -393,12 +485,10 @@ def render_workplace_editor():
         st.session_state.wp_df,
         column_config={
             "name": st.column_config.TextColumn(label="🏷️ Name", required=True),
-            "street": st.column_config.TextColumn(label="🛣️ Street", required=True),
-            "city": st.column_config.TextColumn(label="🏙️ City", required=True),
-            "state": st.column_config.TextColumn(label="🏛️ State", required=True),
-            "zipcode": st.column_config.NumberColumn(
-                label="📫 Zip code", required=True
-            ),
+            "street": st.column_config.TextColumn(label="🛣️ Street"),
+            "city": st.column_config.TextColumn(label="🏙️ City"),
+            "state": st.column_config.TextColumn(label="🏛️ State"),
+            "zipcode": st.column_config.NumberColumn(label="📫 Zip code"),
         },
         column_order=["name", "street", "city", "state", "zipcode"],
         num_rows="delete",
@@ -460,8 +550,11 @@ def render_associate_editor():
 st.title("📝 Timesheet")
 tabs = st.tabs(["Timesheet"])
 with tabs[0]:
-    row = st.columns([90, 10])
+    row = st.columns([84, 8, 8], gap="xsmall")
     with row[1]:
+        if st.button("Export PDF", type="primary", use_container_width=True):
+            export_pdf_dialog()
+    with row[2]:
         if st.button("Save all", type="primary", use_container_width=True):
             try:
                 dbm.save(Associate, st.session_state.assoc_editor)

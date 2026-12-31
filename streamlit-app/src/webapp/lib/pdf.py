@@ -1,11 +1,12 @@
 import io
+from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum, auto
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-from webapp.config import config
+from webapp.config import FIELD_MAP, TEMPLATE_FILE_PATH
 
 
 class Column(StrEnum):
@@ -17,7 +18,79 @@ class Column(StrEnum):
     C = auto()
 
 
-class TemplateEditor:
+@dataclass
+class WeekLog:
+    date: date
+    column_a: float = 0.0
+    column_a1: float = 0.0
+    column_b: float = 0.0
+    column_b1: float = 0.0
+    column_b2: float = 0.0
+
+
+@dataclass
+class Associate:
+    first_name: str
+    middle_name: str
+    last_name: str
+    bbs_file_number: int | None
+    amft_number: int | None
+
+
+@dataclass
+class Supervisor:
+    name: str
+    workplace_name: str
+    workplace_address: str
+
+
+class Timesheet:
+    def __init__(
+        self,
+        logs: list[WeekLog],
+        assoc: Associate | None = None,
+        sup: Supervisor | None = None,
+    ):
+        self.logs = logs
+        self.assoc = assoc
+        self.sup = sup
+
+    def export_pdf(self) -> bytes:
+        writer = TemplateWriter(TEMPLATE_FILE_PATH)
+
+        logs = self.logs[:10]
+        column_totals = {
+            Column.A: 0.0,
+            Column.A1: 0.0,
+            Column.B: 0.0,
+            Column.B1: 0.0,
+            Column.B2: 0.0,
+            Column.C: 0.0,
+        }
+
+        for i, log in enumerate(logs, start=1):
+            writer.set_week_date(i, log.date)
+            writer.set_table_cell(Column.A, i, log.column_a)
+            writer.set_table_cell(Column.A1, i, log.column_a1)
+            writer.set_table_cell(Column.B, i, log.column_b)
+            writer.set_table_cell(Column.B1, i, log.column_b1)
+            writer.set_table_cell(Column.B2, i, log.column_b2)
+            writer.set_table_cell(Column.C, i, log.column_a + log.column_b)
+
+            column_totals[Column.A] += log.column_a
+            column_totals[Column.A1] += log.column_a1
+            column_totals[Column.B] += log.column_b
+            column_totals[Column.B1] += log.column_b1
+            column_totals[Column.B2] += log.column_b2
+            column_totals[Column.C] += log.column_a + log.column_b
+
+        for column, total in column_totals.items():
+            writer.set_column_total(column, total)
+
+        return writer.write_to_bytes()
+
+
+class TemplateWriter:
     def __init__(self, path: Path):
         self.reader = PdfReader(path)
         self.writer = PdfWriter()
@@ -31,7 +104,7 @@ class TemplateEditor:
         return ostream.getvalue()
 
     def update_field(self, field: str, value: str) -> None:
-        self.updates[config.field_map[field]] = value
+        self.updates[FIELD_MAP[field]] = value
 
     def set_first_name(self, value: str) -> None:
         self.update_field("first_name", value)
@@ -70,5 +143,5 @@ class TemplateEditor:
     def set_table_cell(self, column: Column, week_no: int, value: float):
         self.update_field(f"{column}_{week_no}", str(value))
 
-    def set_column_total(self, column: Column, value: int) -> None:
+    def set_column_total(self, column: Column, value: float) -> None:
         self.update_field(f"{column}_total", str(value))
