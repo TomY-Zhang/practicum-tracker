@@ -469,6 +469,7 @@ with tabs[0]:
                 dbm.save(Supervisor, st.session_state.sp_editor)
                 dbm.save(Workplace, st.session_state.wp_editor)
                 st.toast("Saved all tables", icon="✅", duration=1)
+                st.rerun()
             except Exception as e:  # noqa: BLE001
                 st.toast(f"{e}", icon="🚫", duration="infinite")
     render_log_editor()
