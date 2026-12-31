@@ -37,6 +37,6 @@ if [[ ${BUILD_ALL:-0} == 1 ]] || [[ ${BUILD_TAURI:-0} == 1 ]]; then
     cd ${REPO_ROOT}
     HOST_TRIPLET=$(rustc -Vv | grep host | cut -f2 -d' ')
     mkdir -p tauri-app/binaries
-    PRACTICUM_TRACKER_DB=${PRACTICUM_TRACKER_DB:-} cp -f streamlit-app/dist/tracker tauri-app/binaries/tracker-${HOST_TRIPLET}
+    DATABASE_PATH=${DATABASE_PATH:-}} cp -f streamlit-app/dist/tracker tauri-app/binaries/tracker-${HOST_TRIPLET}
     pnpm tauri build
 fi

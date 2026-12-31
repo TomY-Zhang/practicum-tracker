@@ -12,7 +12,7 @@ use tokio::time::sleep;
 use anyhow::Result;
 use anyhow::bail;
 
-const DB_ENV_VAR: &str = "PRACTICUM_TRACKER_DB";
+const DB_ENV_VAR: &str = "DATABASE_PATH";
 
 struct SidecarProcess(Mutex<Option<CommandChild>>);
 
@@ -75,9 +75,6 @@ fn main() -> Result<()> {
 fn get_database_path() -> Result<String> {
     if let Ok(db_path) = env::var(DB_ENV_VAR) {
         return Ok(db_path);
-    }
-    if let Some(db_path) = option_env!("DATABASE_PATH") {
-        return Ok(db_path.to_owned());
     }
     let path = match env::consts::OS {
         "windows" => {
