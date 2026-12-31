@@ -107,6 +107,7 @@ def generate_pdf(
 
         start += timedelta(days=7)
 
+    assoc = None
     if associate is not None:
         assoc = pdf.Associate(
             first_name=associate.first_name,
@@ -115,6 +116,8 @@ def generate_pdf(
             bbs_file_number=associate.bbs_file_number,
             amft_number=associate.amft_number,
         )
+
+    sup = None
     if supervisor is not None:
         workplace = next(w for w in workplaces if w.id == supervisor.workplace_id)
         sup = pdf.Supervisor(
