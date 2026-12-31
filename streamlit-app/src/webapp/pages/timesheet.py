@@ -6,9 +6,9 @@ from dateutil.relativedelta import relativedelta
 from pandas import DataFrame, Timestamp
 from sqlalchemy.exc import IntegrityError
 
+from webapp.lib import pdf
 from webapp.lib.manager import DatabaseManager
 from webapp.lib.models import Associate, Log, Supervisor, Workplace
-from webapp.lib.pdf import Timesheet, WeekLog
 
 MAX_ROWS = 10
 MAX_DATAFRAME_HEIGHT = 350  # 10 rows, 35 pixels per row
@@ -24,12 +24,12 @@ workplaces = dbm.get_workplaces()
 
 
 def supervisor_label(supervisor_id: int) -> str:
-    supervisor = next(s for s in dbm.supervisors if s.id == supervisor_id)
+    supervisor = next(s for s in supervisors if s.id == supervisor_id)
     if not supervisor:
         raise LookupError(f"Supervisor with ID {supervisor_id} not found")
 
     if supervisor.workplace_id:
-        workplace = next(w for w in dbm.workplaces if w.id == supervisor.workplace_id)
+        workplace = next(w for w in workplaces if w.id == supervisor.workplace_id)
         if workplace:
             return f"{supervisor.name} ({workplace.name})"
     return f"{supervisor.name}"
@@ -95,7 +95,7 @@ def generate_pdf(
         b2_hours_sum = df.loc[mask, "hours_b2"].sum()
 
         logs.append(
-            WeekLog(
+            pdf.WeekLog(
                 date=start,
                 column_a=a_hours_sum,
                 column_a1=a1_hours_sum,
@@ -107,7 +107,23 @@ def generate_pdf(
 
         start += timedelta(days=7)
 
-    return Timesheet(logs).export_pdf()
+    if associate is not None:
+        assoc = pdf.Associate(
+            first_name=associate.first_name,
+            middle_name=associate.middle_name,
+            last_name=associate.last_name,
+            bbs_file_number=associate.bbs_file_number,
+            amft_number=associate.amft_number,
+        )
+    if supervisor is not None:
+        workplace = next(w for w in workplaces if w.id == supervisor.workplace_id)
+        sup = pdf.Supervisor(
+            name=supervisor.name,
+            workplace_name=workplace.name if workplace else None,
+            workplace_address=workplace.address() if workplace else None,
+        )
+
+    return pdf.Timesheet(logs, assoc=assoc, sup=sup).export_pdf()
 
 
 @st.dialog("Add Associate", icon="👔", width="medium")

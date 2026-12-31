@@ -40,8 +40,8 @@ class Associate:
 @dataclass
 class Supervisor:
     name: str
-    workplace_name: str
-    workplace_address: str
+    workplace_name: str | None
+    workplace_address: str | None
 
 
 class Timesheet:
@@ -86,6 +86,24 @@ class Timesheet:
 
         for column, total in column_totals.items():
             writer.set_column_total(column, total)
+        writer.set_year(logs[0].date.year)
+
+        if self.assoc:
+            writer.set_first_name(self.assoc.first_name)
+            writer.set_middle_name(self.assoc.middle_name)
+            writer.set_last_name(self.assoc.last_name)
+            if self.assoc.bbs_file_number:
+                writer.set_bbs_file_number(self.assoc.bbs_file_number)
+            if self.assoc.amft_number:
+                writer.set_amft_check_box(True)
+                writer.set_amft_number(self.assoc.amft_number)
+
+        if self.sup:
+            writer.set_supervisor_name(self.sup.name)
+            if self.sup.workplace_name:
+                writer.set_workplace_name(self.sup.workplace_name)
+            if self.sup.workplace_address:
+                writer.set_workplace_address(self.sup.workplace_address)
 
         return writer.write_to_bytes()
 
@@ -128,7 +146,7 @@ class TemplateWriter:
         self.update_field("bbs_file_number", str(value))
 
     def set_amft_check_box(self, value: bool) -> None:
-        checked = "/Yes" if value else "/No"
+        checked = "/On" if value else "/Off"
         self.update_field("amft_check_box", checked)
 
     def set_amft_number(self, value: int) -> None:

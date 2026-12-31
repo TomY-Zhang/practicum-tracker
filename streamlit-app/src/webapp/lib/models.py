@@ -55,6 +55,11 @@ class Workplace(Base):
         back_populates="workplace", passive_deletes=True
     )
 
+    def address(self) -> str | None:
+        if not (self.street or self.city or self.state or self.zipcode):
+            return None
+        return f"{self.street}, {self.city}, {self.state} {self.zipcode}"
+
 
 class Log(Base):
     __tablename__ = "log"
